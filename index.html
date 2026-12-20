@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Graph Rally</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#05070a; font-family:Inter, system-ui, sans-serif; }
+    canvas { display:block; width:100%; height:100%; }
+    #hud { position:fixed; inset:0; pointer-events:none; color:white; text-shadow:0 2px 10px #000; }
+    #topbar { position:absolute; left:22px; right:22px; top:18px; display:flex; justify-content:space-between; align-items:flex-start; }
+    .brand { font-weight:900; letter-spacing:-1px; font-size:20px; }
+    .brand span { color:#d4ff38; }
+    #speed { text-align:right; }
+    #speed strong { display:block; font-size:44px; line-height:.85; font-style:italic; }
+    #speed small { color:#bcc0c7; letter-spacing:3px; font-size:10px; }
+    #checkpoint { position:absolute; top:18px; left:50%; transform:translateX(-50%); text-align:center; }
+    #checkpoint b { display:block; font-size:13px; letter-spacing:2px; }
+    #checkpoint small { color:#d4ff38; }
+    #objective { position:absolute; left:22px; bottom:22px; background:rgba(7,10,13,.72); border-left:3px solid #d4ff38; border-radius:4px; padding:10px 14px; backdrop-filter:blur(8px); }
+    #objective b { color:#d4ff38; }
+    #controls { position:absolute; right:18px; bottom:18px; display:flex; gap:8px; pointer-events:auto; }
+    .key { width:52px; height:52px; border:1px solid rgba(255,255,255,.18); border-radius:12px; background:rgba(12,16,20,.7); display:grid; place-items:center; font-weight:800; backdrop-filter:blur(8px); user-select:none; touch-action:none; }
+    .key.wide { width:68px; }
+    .key.active { background:#d4ff38; color:#111; }
+    #finish { display:none; position:fixed; inset:0; place-items:center; background:rgba(3,5,7,.72); z-index:5; }
+    #finish .panel { width:min(420px,calc(100% - 40px)); text-align:center; background:#10151a; border:1px solid rgba(212,255,56,.3); border-radius:18px; padding:30px; }
+    #finish h1 { margin:0 0 8px; font-size:42px; }
+    #finish p { color:#bbc2c8; }
+    #finish button { pointer-events:auto; border:0; border-radius:10px; background:#d4ff38; color:#111; font-weight:900; padding:13px 22px; cursor:pointer; }
+    @media (max-width:700px) { #topbar { left:12px; right:12px; top:10px; } #checkpoint { top:68px; } #objective { bottom:82px; left:12px; } #controls { right:10px; bottom:10px; } .key { width:48px; height:48px; } }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="topbar"><div class="brand">GRAPH <span>RALLY</span></div><div id="speed"><strong>000</strong><small>KM/H</small></div></div>
+    <div id="checkpoint"><b id="checktext">CHECKPOINT 1 / 4</b><small id="distance">0.5 KM</small></div>
+    <div id="objective"><b>● ACTIVE STAGE</b><div>Mountain pass · Dry</div></div>
+    <div id="controls">
+      <div class="key" data-key="a">←</div><div class="key" data-key="w">↑</div><div class="key" data-key="d">→</div>
+    </div>
+  </div>
+  <div id="finish"><div class="panel"><h1>FINISH</h1><p id="time">Stage complete</p><button id="again">RACE AGAIN</button></div></div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const canvas=document.getElementById('game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x91a8b5); scene.fog=new THREE.Fog(0x91a8b5,90,220);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,500);
+
+scene.add(new THREE.HemisphereLight(0xbfd9ef,0x4b4438,2.2));
+const sun=new THREE.DirectionalLight(0xffefd2,3.4); sun.position.set(-60,90,-30); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-90; sun.shadow.camera.right=90; sun.shadow.camera.top=90; sun.shadow.camera.bottom=-90; scene.add(sun);
+
+function terrainHeight(x,z){
+  return 2.5*Math.sin(x*.035)+2.1*Math.sin(z*.045)+1.4*Math.sin((x+z)*.025)+.5*Math.sin(x*.11)*Math.sin(z*.09);
+}
+const geo=new THREE.PlaneGeometry(260,260,100,100); geo.rotateX(-Math.PI/2);
+const pos=geo.attributes.position;
+for(let i=0;i<pos.count;i++) pos.setY(i,terrainHeight(pos.getX(i),pos.getZ(i)));
+geo.computeVertexNormals();
+const terrain=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x66705a,roughness:.95})); terrain.receiveShadow=true; scene.add(terrain);
+
+// road ribbon following a curving mountain route
+const roadPts=[];
+for(let i=0;i<=70;i++){ const z=-115+i*3.25; const x=28*Math.sin(z*.035)+8*Math.sin(z*.075); roadPts.push(new THREE.Vector3(x,0,z)); }
+const roadGeo=new THREE.BufferGeometry(); const verts=[]; const uvs=[]; const roadWidth=9;
+for(let i=0;i<roadPts.length;i++){
+  const p=roadPts[i]; p.y=terrainHeight(p.x,p.z)+.12;
+  const prev=roadPts[Math.max(0,i-1)], next=roadPts[Math.min(roadPts.length-1,i+1)];
+  const dir=new THREE.Vector3().subVectors(next,prev).normalize(); const side=new THREE.Vector3(-dir.z,0,dir.x);
+  const a=p.clone().addScaledVector(side,roadWidth/2), b=p.clone().addScaledVector(side,-roadWidth/2);
+  verts.push(a.x,a.y,a.z,b.x,b.y,b.z); uvs.push(0,i/roadPts.length,1,i/roadPts.length);
+}
+const indices=[];
+for(let i=0;i<roadPts.length-1;i++){ const n=i*2; indices.push(n,n+1,n+2,n+1,n+3,n+2); }
+roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3)); roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2)); roadGeo.setIndex(indices); roadGeo.computeVertexNormals();
+const road=new THREE.Mesh(roadGeo,new THREE.MeshStandardMaterial({color:0x34383a,roughness:.9})); road.receiveShadow=true; scene.add(road);
+
+// edge and center road markings
+function addLine(offset,color){
+  const curve=new THREE.CatmullRomCurve3(roadPts.map(p=>p.clone().add(new THREE.Vector3(offset,0,0))));
+  const tube=new THREE.TubeGeometry(curve,100,.065,4,false); const m=new THREE.Mesh(tube,new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.15})); scene.add(m);
+}
+addLine(4.25,0xe9e7da); addLine(-4.25,0xe9e7da);
+
+// trees and rocks
+const trunkMat=new THREE.MeshStandardMaterial({color:0x493425}); const leafMat=new THREE.MeshStandardMaterial({color:0x31412d,roughness:1});
+for(let i=0;i<180;i++){ const x=(Math.random()-.5)*235, z=(Math.random()-.5)*235; const nearest=roadPts.reduce((n,p)=>Math.hypot(p.x-x,p.z-z)<n.d?{d:Math.hypot(p.x-x,p.z-z),p}:n,{d:99,p:null}); if(nearest.d<13) continue; const y=terrainHeight(x,z); const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,1.7,5),trunkMat); trunk.position.set(x,y+.85,z); const crown=new THREE.Mesh(new THREE.ConeGeometry(.9+Math.random()*1.1,2.5+Math.random()*1.5,7),leafMat); crown.position.set(x,y+2.6,z); crown.castShadow=true; scene.add(trunk,crown); }
+
+// distant mountains
+for(let i=0;i<22;i++){ const angle=i/22*Math.PI*2, r=145+Math.random()*25; const x=Math.cos(angle)*r,z=Math.sin(angle)*r; const h=28+Math.random()*25; const mountain=new THREE.Mesh(new THREE.ConeGeometry(18+Math.random()*14,h,7),new THREE.MeshStandardMaterial({color:0x596369,roughness:1})); mountain.position.set(x,h/2-3,z); scene.add(mountain); }
+
+// checkpoints
+const checkpoints=[0,23,46,69].map(i=>roadPts[i]); let checkpoint=0;
+checkpoints.forEach((p,i)=>{ const ring=new THREE.Mesh(new THREE.TorusGeometry(6,.16,8,48),new THREE.MeshBasicMaterial({color:i===0?0xd4ff38:0xffc44d})); ring.position.set(p.x,p.y+3,p.z); ring.rotation.x=Math.PI/2; scene.add(ring); });
+
+// car
+const car=new THREE.Group();
+const paint=new THREE.MeshStandardMaterial({color:0xe6e6dc,metalness:.35,roughness:.25});
+const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,.55,4),paint); body.position.y=.55; body.castShadow=true; car.add(body);
+const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.75,.65,1.9),new THREE.MeshStandardMaterial({color:0x15191b,metalness:.4,roughness:.15})); cabin.position.set(0,1.05,.2); cabin.castShadow=true; car.add(cabin);
+const spoiler=new THREE.Mesh(new THREE.BoxGeometry(2.2,.08,.35),new THREE.MeshStandardMaterial({color:0x181818})); spoiler.position.set(0,.95,-1.75); car.add(spoiler);
+for(const x of [-1.05,1.05]) for(const z of [-1.25,1.25]){ const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.38,14),new THREE.MeshStandardMaterial({color:0x090a0b,roughness:.8})); wheel.rotation.z=Math.PI/2; wheel.position.set(x,.48,z); wheel.castShadow=true; car.add(wheel); }
+scene.add(car);
+
+const state={x:roadPts[0].x,z:roadPts[0].z,y:roadPts[0].y,heading:0,speed:0,steer:0}; car.position.set(state.x,state.y,state.z);
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('.key').forEach(k=>{ const key=k.dataset.key; const on=e=>{e.prevent; keys[key]=true;k.classList.add('active');}; const off=e=>{e.preventDefault();keys[key]=false;k.classList.remove('active');}; k.addEventListener('pointerdown',on); k.addEventListener('pointerup',off); k.addEventListener('pointerleave',off); });
+
+let last=performance.now(); let started=last;
+function animate(now){
+  requestAnimationFrame(animate); const dt=Math.min((now-last)/1000,.04); last=now;
+  const throttle=keys.w||keys.arrowup, brake=keys.s||keys.arrowdown, left=keys.a||keys.arrowleft, right=keys.d||keys.arrowright;
+  if(throttle) state.speed+=18*dt; else state.speed*=Math.pow(.985,dt*60); if(brake) state.speed-=25*dt; state.speed=Math.max(-8,Math.min(34,state.speed));
+  const steerTarget=(right?1:0)-(left?1:0); state.steer+=(steerTarget-state.steer)*Math.min(1,dt*7);
+  state.heading+=state.steer*dt*(0.7+Math.abs(state.speed)*.018)*Math.sign(state.speed||1);
+  state.x+=Math.sin(state.heading)*state.speed*dt; state.z+=Math.cos(state.heading)*state.speed*dt;
+  state.x=Math.max(-125,Math.min(125,state.x)); state.z=Math.max(-125,Math.min(125,state.z));
+  state.y=terrainHeight(state.x,state.z)+.12;
+  car.position.set(state.x,state.y,state.z); car.rotation.y=state.heading;
+  car.rotation.z=-state.steer*.12*Math.min(1,Math.abs(state.speed)/15);
+  car.rotation.x=THREE.MathUtils.lerp(car.rotation.x,(terrainHeight(state.x+Math.sin(state.heading),state.z+Math.cos(state.heading))-state.y)*.08,dt*4);
+
+  const camTarget=new THREE.Vector3(state.x-Math.sin(state.heading)*11,state.y+6,state.z-Math.cos(state.heading)*11);
+  camera.position.lerp(camTarget,1-Math.pow(.001,dt));
+  const look=new THREE.Vector3(state.x+Math.sin(state.heading)*8,state.y+1.5,state.z+Math.cos(state.heading)*8); camera.lookAt(look);
+  document.querySelector('#speed strong').textContent=String(Math.round(Math.abs(state.speed)*5.2)).padStart(3,'0');
+
+  const cp=checkpoints[checkpoint]; const dist=Math.hypot(state.x-cp.x,state.z-cp.z);
+  document.querySelector('#distance').textContent=(dist/20).toFixed(1)+' KM';
+  if(dist<7){ checkpoint++; if(checkpoint<checkpoints.length){ document.querySelector('#checktext').textContent=`CHECKPOINT ${checkpoint+1} / 4`; } else { document.querySelector('#finish').style.display='grid'; document.querySelector('#time').textContent=`Stage complete in ${((now-started)/1000).toFixed(1)} seconds`; checkpoint=4; } }
+  renderer.render(scene,camera);
+}
+
+document.querySelector('#again').onclick=()=>location.reload();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
