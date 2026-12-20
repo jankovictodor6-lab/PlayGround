@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Snowline — Winter Dispatch</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,Segoe UI,sans-serif}*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#07111a}canvas{display:block;width:100%;height:100%}.hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:18px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start}.brand{background:linear-gradient(135deg,rgba(7,17,26,.92),rgba(20,43,58,.78));border:1px solid rgba(200,235,255,.18);border-radius:10px;padding:9px 13px;box-shadow:0 8px 25px rgba(0,0,0,.25);backdrop-filter:blur(12px)}.brand b{display:block;font-size:14px;letter-spacing:.18em}.brand small{color:#94afbd;letter-spacing:.12em}.mission{width:min(330px,38vw);background:rgba(7,17,26,.82);border:1px solid rgba(200,235,255,.15);border-radius:10px;padding:10px 12px;backdrop-filter:blur(12px)}.mission-head{display:flex;justify-content:space-between;color:#c9dbe5;font-size:11px;letter-spacing:.12em}.bar{height:7px;margin-top:8px;background:#182833;border-radius:8px;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,#64b8d5,#b8ebff);box-shadow:0 0 12px #74bfe0}.vehicle{position:absolute;left:18px;bottom:18px;width:220px;background:rgba(7,17,26,.86);border:1px solid rgba(200,235,255,.15);border-radius:10px;padding:12px;backdrop-filter:blur(12px)}.speed{display:flex;align-items:end;gap:8px}.speed strong{font-size:28px}.speed span{color:#94afbd;font-size:11px;margin-bottom:5px}.dash{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}.dash div{background:rgba(255,255,255,.055);border-radius:6px;padding:6px 7px;color:#91aab7;font-size:10px}.dash b{color:#dff5ff}.hint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(7,17,26,.76);border-radius:20px;padding:8px 14px;color:#b4c8d3;font-size:11px;white-space:nowrap}.touch{display:none}.touch button{pointer-events:auto;position:fixed;width:70px;height:70px;border-radius:50%;border:1px solid rgba(200,235,255,.28);background:rgba(9,25,35,.72);color:white;font-size:23px;touch-action:none;backdrop-filter:blur(8px)}#left{left:18px;bottom:18px}#right{left:98px;bottom:18px}#up{right:98px;bottom:18px}#down{right:18px;bottom:18px}@media(max-width:800px),(pointer:coarse){.touch{display:block}.vehicle{left:18px;top:82px;bottom:auto;width:160px}.vehicle .dash{display:none}.hint{display:none}.mission{width:58vw}.brand{display:none}}@media(max-width:480px){.mission{position:absolute;right:0;width:62vw}.mission-head{font-size:9px}.vehicle{top:74px;width:145px}.speed strong{font-size:22px}}
+  </style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">
+  <div class="top"><div class="brand"><b>SNOWLINE</b><small>WINTER DISPATCH</small></div><div class="mission"><div class="mission-head"><span>MUNICIPAL ROUTE 04</span><span id="pct">0%</span></div><div class="bar"><div class="fill" id="fill"></div></div></div></div>
+  <div class="vehicle"><div class="speed"><strong id="speed">0</strong><span>KM/H</span></div><div class="dash"><div>FUEL <b>74%</b></div><div>PLOW <b id="plow">DOWN</b></div></div></div>
+  <div class="hint">WASD / ARROWS — VOZI &nbsp;·&nbsp; E — PLOW &nbsp;·&nbsp; R — RESTART</div>
+  <div class="touch"><button id="left">◀</button><button id="right">▶</button><button id="up">▲</button><button id="down">▼</button></div>
+</div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,dpr,keys={},truck={x:0,y:0,a:0,v:0,plow:true},snow=[],buildings=[],lamps=[],trees=[],completed=false;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+function rand(seed){let s=seed;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}const rng=rand(8472);
+for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++)for(let k=0;k<9;k++){snow.push({x:i*210+rng()*70-35,y:j*210+rng()*70-35,life:1,size:5+rng()*8,phase:rng()*6.28})}
+for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){if(Math.abs(i)<2&&Math.abs(j)<2)continue;let side=((i+j)&1);if(side||rng()<.45)buildings.push({x:i*300+rng()*90,y:j*300+rng()*90,w:110+rng()*90,h:150+rng()*100,seed:rng()})}
+for(let i=-7;i<=7;i++){for(let s of [-1,1])lamps.push({x:i*260,y:s*720})}for(let i=0;i<90;i++){let a=rng()*6.28,r=500+rng()*1000;trees.push({x:Math.cos(a)*r,y:Math.sin(a)*r,s:.7+rng()*1.1})}
+function draw(){ctx.clearRect(0,0,W,H);let t=performance.now()/1000;
+ctx.fillStyle='#9bb0b8';ctx.fillRect(0,0,W,H);ctx.fillStyle='#dce8ed';ctx.fillRect(0,H*.55,W,H*.45);
+ctx.save();ctx.translate(W/2,H*.58);let ang=-truck.a;
+let scale=Math.min(W,H)/430;
+ctx.rotate(ang);ctx.translate(-truck.x*scale,-truck.y*scale);
+ctx.fillStyle='#edf3f4';ctx.fillRect(-2500*scale,-2500*scale,5000*scale,5000*scale);
+ctx.fillStyle='#7d898d';ctx.fillRect(-170*scale,-2500*scale,340*scale,5000*scale);ctx.fillRect(-2500*scale,-170*scale,5000*scale,340*scale);
+for(let i=-1800;i<1800;i+=80){ctx.fillStyle='rgba(255,255,255,.32)';ctx.fillRect(-170*scale,i*scale,340*scale,2);ctx.fillRect(i*scale,-170*scale,2,340*scale)}
+ctx.setLineDash([26*scale,28*scale]);ctx.strokeStyle='rgba(255,210,120,.9)';ctx.lineWidth=2*scale;ctx.beginPath();ctx.moveTo(-2*scale,-2500*scale);ctx.lineTo(-2*scale,2500*scale);ctx.moveTo(-2500*scale,-2*scale);ctx.lineTo(2500*scale,-2*scale);ctx.stroke();ctx.setLineDash([]);
+for(let b of buildings){ctx.save();ctx.translate(b.x*scale,b.y*scale);ctx.fillStyle='#8e9ba0';ctx.fillRect(-b.w*.5*scale,-b.h*.5*scale,b.w*scale,b.h*scale);ctx.fillStyle='#aab5b8';ctx.fillRect(-b.w*.5*scale,-b.h*.5*scale,b.w*scale,12*scale);ctx.fillStyle='#f1c879';for(let wx=-b.w*.38;wx<b.w*.38;wx+=34)for(let wy=-b.h*.35;wy<b.h*.25;wy+=42){ctx.globalAlpha=.65+b.seed*.25;ctx.fillRect(wx*scale,wy*scale,14*scale,19*scale)}ctx.restore()}
+for(let tr of trees){ctx.save();ctx.translate(tr.x*scale,tr.y*scale);ctx.fillStyle='#4a3d32';ctx.fillRect(-4*scale,-2*scale,8*scale,18*scale);ctx.fillStyle='#dfeaec';for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(0,-(38-k*7)*tr.s*scale);ctx.lineTo(-(20-k*3)*tr.s*scale,(0-k*4)*tr.s*scale);ctx.lineTo((20-k*3)*tr.s*scale,(0-k*4)*tr.s*scale);ctx.fill()}ctx.restore()}
+for(let s of snow){if(s.life>.04){ctx.globalAlpha=Math.max(.12,s.life*.9);ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x*scale,s.y*scale,s.size*scale*(.5+s.life*.5),0,7);ctx.fill()}}ctx.globalAlpha=1;
+for(let l of lamps){ctx.fillStyle='#26343a';ctx.fillRect((l.x-3)*scale,(l.y-55)*scale,6*scale,55*scale);ctx.fillStyle='#ffe9ae';ctx.beginPath();ctx.arc(l.x*scale,(l.y-58)*scale,5*scale,0,7);ctx.fill();ctx.fillStyle='rgba(255,235,174,.10)';ctx.beginPath();ctx.arc(l.x*scale,(l.y-58)*scale,28*scale,0,7);ctx.fill()}ctx.restore();
+ctx.save();ctx.translate(W/2,H*.58);ctx.rotate(ang);let tx=0,ty=-18;ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(tx-34,ty+23,68,18);ctx.fillStyle='#d56632';ctx.fillRect(tx-31,ty-20,62,43);ctx.fillStyle='#b64220';ctx.fillRect(tx-28,ty+18,56,30);ctx.fillStyle='#1d2b31';ctx.fillRect(tx-24,ty-13,48,18);ctx.fillStyle='#82b3c2';ctx.fillRect(tx-20,ty-10,40,12);ctx.fillStyle='#111';ctx.fillRect(tx-34,ty-15,8,16);ctx.fillRect(tx+26,ty-15,8,16);ctx.fillRect(tx-34,ty+31,8,16);ctx.fillRect(tx+26,ty+31,8,16);if(truck.plow){ctx.fillStyle='#d8e0df';ctx.fillRect(tx-43,ty+47,86,9);ctx.fillStyle='#4e5a5c';ctx.beginPath();ctx.moveTo(tx-38,ty+56);ctx.lineTo(tx+38,ty+56);ctx.lineTo(tx+30,ty+64);ctx.lineTo(tx-30,ty+64);ctx.fill()}ctx.restore();
+requestAnimationFrame(update)}
+function update(){let steer=(keys.ArrowLeft||keys.a||keys.touchLeft?1:0)-(keys.ArrowRight||keys.d||keys.touchRight?1:0);let forward=(keys.ArrowUp||keys.w||keys.touchUp?1:0)-(keys.ArrowDown||keys.s||keys.touchDown?1:0);let target=forward*3.4;truck.v+=(target-truck.v)*.055;if(Math.abs(truck.v)>.05)truck.a+=steer*.025*(truck.v/3.4);truck.x+=Math.sin(truck.a)*truck.v;truck.y-=Math.cos(truck.a)*truck.v;if(truck.plow&&Math.abs(truck.v)>.08){for(let s of snow){let dx=s.x-truck.x,dy=s.y-truck.y,rx=dx*Math.cos(truck.a)+dy*-Math.sin(truck.a),ry=dx*Math.sin(truck.a)+dy*Math.cos(truck.a);if(Math.abs(rx)<70&&ry>10&&ry<100)s.life*=.84;if(s.life<.05)s.life=0}}let left=snow.filter(s=>s.life>.05).length,total=snow.length,p=Math.min(100,Math.round((1-left/total)*100));document.getElementById('pct').textContent=p+'%';document.getElementById('fill').style.width=p+'%';document.getElementById('speed').textContent=Math.round(Math.abs(truck.v)*18);document.getElementById('plow').textContent=truck.plow?'DOWN':'UP';if(p>=99&&!completed){completed=true;setTimeout(()=>alert('USPEŠNO! Ruta 04 je očišćena.'),100)}draw()}
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')truck.plow=!truck.plow;if(e.key.toLowerCase()==='r'){truck.x=0;truck.y=0;truck.a=0;truck.v=0;snow.forEach(s=>s.life=1);completed=false}});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+for(let [id,key] of [['left','touchLeft'],['right','touchRight'],['up','touchUp'],['down','touchDown']]){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{keys[key]=true;el.setPointerCapture(e.pointerId)});el.addEventListener('pointerup',()=>keys[key]=false);el.addEventListener('pointercancel',()=>keys[key]=false)}
+truck.a=0;update();
+</script>
+</body>
+</html>
