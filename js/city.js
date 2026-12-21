@@ -250,124 +250,85 @@ function buildOutdoors() {
   const g = new THREE.Group();
   envGroup.add(g);
 
-  // Base terrain and the central block.
-  addMesh(g, new THREE.PlaneGeometry(200, 200), CITY.ground, 0, -0.06, 0, 0, { rotX: -Math.PI / 2, cast: false });
-  const plaza = addMesh(g, new THREE.PlaneGeometry(40, 40), CITY.paving, 0, -0.02, 0, 0, { rotX: -Math.PI / 2, cast: false });
-  plaza.receiveShadow = true;
-  const path = addMesh(g, new THREE.PlaneGeometry(5.4, 8.8), CITY.path, 0, -0.008, 16, 0, { rotX: -Math.PI / 2, cast: false });
-  path.receiveShadow = true;
+  // A cutaway commercial building surrounds the restaurant. Its planted
+  // lobby, exterior walls and roof ring replace the old street/plaza so the
+  // game reads as a room inside a real building, not a tabletop on a road.
+  const shellMat = makeMat('#8f9b91', { roughness: 0.92 });
+  const innerStone = makeMat('#d1c6ad', { roughness: 0.95 });
+  const darkTrim = makeMat('#5b5146', { roughness: 0.88 });
 
-  // Street ring around the block.
-  const roadY = -0.045;
-  addMesh(g, new THREE.PlaneGeometry(120, 8), CITY.asphalt, 0, roadY, 24, 0, { rotX: -Math.PI / 2, cast: false });
-  addMesh(g, new THREE.PlaneGeometry(120, 8), CITY.asphalt, 0, roadY, -24, 0, { rotX: -Math.PI / 2, cast: false });
-  addMesh(g, new THREE.PlaneGeometry(8, 40), CITY.asphalt, -24, roadY, 0, 0, { rotX: -Math.PI / 2, cast: false });
-  addMesh(g, new THREE.PlaneGeometry(8, 40), CITY.asphalt, 24, roadY, 0, 0, { rotX: -Math.PI / 2, cast: false });
+  addMesh(g, new THREE.PlaneGeometry(58, 58), innerStone, 0, -0.07, 0, 0, { rotX: -Math.PI / 2, cast: false });
+  const lobby = addMesh(g, new THREE.PlaneGeometry(34, 30), CITY.paving, 0, -0.025, 1, 0, { rotX: -Math.PI / 2, cast: false });
+  lobby.receiveShadow = true;
 
-  // Far sidewalks in front of the background buildings.
-  addMesh(g, new THREE.PlaneGeometry(120, 4), CITY.sidewalk, 0, -0.012, 30, 0, { rotX: -Math.PI / 2, cast: false });
-  addMesh(g, new THREE.PlaneGeometry(120, 4), CITY.sidewalk, 0, -0.012, -30, 0, { rotX: -Math.PI / 2, cast: false });
-  addMesh(g, new THREE.PlaneGeometry(4, 40), CITY.sidewalk, -30, -0.012, 0, 0, { rotX: -Math.PI / 2, cast: false });
-  addMesh(g, new THREE.PlaneGeometry(4, 40), CITY.sidewalk, 30, -0.012, 0, 0, { rotX: -Math.PI / 2, cast: false });
+  // Outer footprint and recessed entrance.
+  addBox(g, 38, 0.18, 36, shellMat, 0, -0.02, 0, 0, CITY_OPTS);
+  addBox(g, 0.9, 5.2, 36, shellMat, -18.8, 2.6, 0, 0, CITY_OPTS);
+  addBox(g, 0.9, 5.2, 36, shellMat, 18.8, 2.6, 0, 0, CITY_OPTS);
+  addBox(g, 38.6, 5.2, 0.9, shellMat, 0, 2.6, -17.8, 0, CITY_OPTS);
 
-  // Curbs frame the plaza and the far sidewalks.
-  [[0, 20.1, 40, 0], [0, -20.1, 40, 0], [-20.1, 0, 0, 40], [20.1, 0, 0, 40]].forEach(([x, z, w, d]) => {
-    addBox(g, w || 0.26, 0.13, d || 0.26, CITY.curb, x, 0.04, z, 0, CITY_OPTS);
-  });
-  [[0, 27.9, 120, 0], [0, -27.9, 120, 0], [-27.9, 0, 0, 40], [27.9, 0, 0, 40]].forEach(([x, z, w, d]) => {
-    addBox(g, w || 0.22, 0.12, d || 0.22, CITY.curb, x, 0.03, z, 0, CITY_OPTS);
-  });
+  // Front façade is a low cutaway shell so the isometric view stays open,
+  // while the door, columns and canopy still clearly read as a building.
+  addBox(g, 14.2, 1.15, 0.9, shellMat, -11.7, 0.575, 17.8, 0, CITY_OPTS);
+  addBox(g, 14.2, 1.15, 0.9, shellMat, 11.7, 0.575, 17.8, 0, CITY_OPTS);
+  addBox(g, 38.6, 0.32, 0.9, shellMat, 0, 4.86, -17.8, 0, CITY_OPTS);
+  addBox(g, 38.6, 0.14, 0.75, CITY.parapet, 0, 5.08, -17.8, 0, CITY_OPTS);
 
-  // Lane markings and the crossing that leads to the front door.
-  for (let x = -54; x <= 54; x += 4.4) {
-    if ((x > 18 && x < 30) || (x < -18 && x > -30)) continue;
-    addBox(g, 1.8, 0.03, 0.14, CITY.lane, x, -0.026, 24, 0, CITY_OPTS);
-    addBox(g, 1.8, 0.03, 0.14, CITY.lane, x, -0.026, -24, 0, CITY_OPTS);
+  // Vertical exterior piers and the entrance canopy.
+  for (const x of [-18.25, -13.1, 13.1, 18.25]) {
+    addBox(g, 0.55, 5.35, 0.55, darkTrim, x, 2.675, 17.55, 0, CITY_OPTS);
   }
-  for (let z = -17; z <= 17; z += 4.4) {
-    addBox(g, 0.14, 0.03, 1.8, CITY.lane, -24, -0.026, z, 0, CITY_OPTS);
-    addBox(g, 0.14, 0.03, 1.8, CITY.lane, 24, -0.026, z, 0, CITY_OPTS);
-  }
-  for (let i = 0; i < 5; i++) {
-    addBox(g, 0.58, 0.03, 6.7, CITY.cross, -2.2 + i * 1.1, -0.025, 24, 0, CITY_OPTS);
-    addBox(g, 0.58, 0.03, 6.7, CITY.cross, -2.2 + i * 1.1, -0.025, -24, 0, CITY_OPTS);
+  addBox(g, 9.2, 0.22, 2.8, darkTrim, 0, 3.25, 16.2, 0, CITY_OPTS);
+  addBox(g, 8.6, 0.12, 2.4, CITY.parapet, 0, 3.38, 16.2, 0, CITY_OPTS);
+
+  // Lobby threshold and entry strip lead from the street edge to the doors.
+  addBox(g, 5.2, 0.12, 3.6, CITY.concrete, 0, 0.02, 16.0, 0, CITY_OPTS);
+  for (let i = -2; i <= 2; i++) {
+    addBox(g, 0.06, 0.025, 3.2, MAT.brass, i * 1.02, 0.09, 16.0, 0, CITY_OPTS);
   }
 
-  // Back row of the skyline, facing the restaurant.
-  const backX = [-45, -32, -19, -6.5, 6.5, 19, 32, 45];
-  const backW = [11, 10, 12, 11, 10, 12, 10, 11];
-  const backH = [13, 17, 12, 19, 15, 17, 12, 18];
-  backX.forEach((bx, i) => addCityBuilding(g, bx, -39, backW[i], 14, backH[i], 'n', i));
-
-  // Side rows.
-  const sideZ = [-21, -7, 7, 21];
-  const sideW = [12, 13, 11, 12];
-  const leftH = [12, 16, 10, 14];
-  const rightH = [11, 15, 16, 12];
-  sideZ.forEach((bz, i) => {
-    addCityBuilding(g, -39, bz, 14, sideW[i], leftH[i], 'e', i + 2);
-    addCityBuilding(g, 39, bz, 14, sideW[i], rightH[i], 'w', i + 4);
-  });
-
-  // Low south row, only visible when the player orbits toward the street.
-  const farX = [-45, -31, -17, -3, 11, 25, 39];
-  const farW = [12, 11, 13, 11, 12, 11, 13];
-  const farH = [6, 7, 5, 7, 6, 7, 5];
-  farX.forEach((bx, i) => addCityBuilding(g, bx, 43, farW[i], 14, farH[i], 's', i + 3));
-
-  // Plaza furniture.
-  [[-18, 18.4], [18, 18.4], [-18, -18.4], [18, -18.4]].forEach(([x, z]) => addCityLamp(g, x, z, 'z'));
-  [[-40, 29.4], [-16, 29.4], [8, 29.4], [32, 29.4], [-40, -29.4], [-16, -29.4], [8, -29.4], [32, -29.4]]
-    .forEach(([x, z]) => addCityLamp(g, x, z, 'x'));
-
-  addCityBench(g, -15.7, 15.4, Math.PI / 2);
-  addCityBench(g, 15.7, 15.4, -Math.PI / 2);
-  addCityBench(g, -7.2, 18.6, Math.PI);
-  addCityBench(g, 7.2, 18.6, Math.PI);
-
-  // Sidewalk bistro tables under cream parasols.
-  addBistroSet(g, -7.0, 15.0, 0.18);
-  addBistroSet(g, 7.0, 15.0, -0.18);
-  addMenuBoard(g, -4.2, 13.8, 0.24);
-
-  addCityPlanter(g, -18.2, 3, 1);
-  addCityPlanter(g, -18.2, -6, 1);
-  addCityPlanter(g, -5.4, 19.1, 0.85);
-  addCityPlanter(g, 5.4, 19.1, 0.85);
-
-  // Keep the east plaza clear for the restaurant expansions.
-  [[-16.6, 13.2], [18.0, 18.9], [-16.6, -13.6], [16.6, -13.6]].forEach(([x, z]) => addCityTree(g, x, z, 1.1));
-  for (let x = -48; x <= 48; x += 16) {
-    if (Math.abs(x) < 6) continue;
-    addCityTree(g, x, 30, 0.95);
-    addCityTree(g, x, -30, 0.95);
+  // Wide window bands make the shell's perimeter unmistakably architectural.
+  for (const x of [-18.25, 18.25]) {
+    for (const z of [-11.2, -4.8, 2.0, 8.8]) {
+      addBox(g, 0.12, 1.55, 2.7, CITY.winCool, x + (x < 0 ? 0.48 : -0.48), 2.55, z, 0, CITY_OPTS);
+      addBox(g, 0.18, 0.12, 3.0, darkTrim, x + (x < 0 ? 0.58 : -0.58), 3.35, z, 0, CITY_OPTS);
+    }
   }
-  [-14, 0, 14].forEach((z) => {
-    addCityTree(g, -30, z, 0.95);
-    addCityTree(g, 30, z, 0.95);
-  });
+  for (const x of [-13.2, -6.6, 0, 6.6, 13.2]) {
+    addBox(g, 3.8, 1.55, 0.12, CITY.winCool, x, 2.55, -17.25, 0, CITY_OPTS);
+  }
 
-  // Back-alley service clutter, visible over the kitchen wall.
-  addBox(g, 2.6, 1.4, 1.35, CITY.dumpster, -14.5, 0.7, -15.5, 0, CITY_OPTS);
-  addBox(g, 2.72, 0.12, 1.45, MAT.metalDark, -14.5, 1.42, -15.5, 0, CITY_OPTS);
-  [[-10.6, -14.6, 0.2], [-9.7, -15.7, -0.1], [8.6, -15.2, 0.35]].forEach(([x, z, r]) => {
-    addBox(g, 0.9, 0.8, 0.9, MAT.woodLight, x, 0.4, z, r, CITY_OPTS);
-  });
+  // Perimeter roof/cornice ring: visible as a ceiling edge without hiding
+  // the open dining room below.
+  addBox(g, 38.2, 0.18, 1.1, darkTrim, 0, 5.02, -17.15, 0, CITY_OPTS);
+  // Leave the cutaway entrance open instead of carrying a heavy beam across
+  // the foreground edge of the restaurant view.
+  for (const x of [-15.7, 15.7]) {
+    addBox(g, 6.2, 0.18, 1.1, CITY.parapet, x, 5.02, 17.15, 0, CITY_OPTS);
+  }
+  addBox(g, 1.2, 0.18, 31.4, darkTrim, -18.1, 5.02, 0, 0, CITY_OPTS);
+  addBox(g, 1.2, 0.18, 31.4, darkTrim, 18.1, 5.02, 0, 0, CITY_OPTS);
+  addBox(g, 1.0, 0.7, 34.0, CITY.parapet, -18.35, 5.45, 0, 0, CITY_OPTS);
+  addBox(g, 1.0, 0.7, 34.0, CITY.parapet, 18.35, 5.45, 0, 0, CITY_OPTS);
 
-  // A few parked cars keep the streets from feeling empty.
-  addCityCar(g, -12, 21.4, 'x', CITY.cars[0]);
-  addCityCar(g, 9, 26.6, 'x', CITY.cars[1]);
-  addCityCar(g, -34, 21.4, 'x', CITY.cars[2]);
-  addCityCar(g, 21.4, -8, 'z', CITY.cars[3]);
-  addCityCar(g, 26.6, 11, 'z', CITY.cars[4]);
-  addCityCar(g, -21.4, 6, 'z', CITY.cars[0]);
+  // Lobby columns and planters soften the building/restaurant transition.
+  for (const x of [-15.8, 15.8]) {
+    addBox(g, 0.7, 3.15, 0.7, CITY.concrete, x, 1.575, 14.2, 0, CITY_OPTS);
+    addCityPlanter(g, x, 12.4, 0.9);
+  }
 
-  // Warm exterior lamp by the door.
-  addCyl(g, 0.06, 0.06, 2.6, 6, MAT.metalDark, 2.7, 1.3, 12.4);
-  addBox(g, 0.42, 0.5, 0.42, MAT.metalDark, 2.7, 2.7, 12.4);
-  addBox(g, 0.3, 0.32, 0.3, MAT.glowWarm, 2.7, 2.7, 12.4, 0, { cast: false });
-  const lampLight = addPointLight(2.7, 2.7, 12.4, '#ffc176', 6, 6);
-  lampLight.castShadow = false;
+  // A warm interior wall band around the lobby makes it feel occupied.
+  addBox(g, 30.0, 0.18, 0.18, MAT.woodDark, 0, 2.65, 13.9, 0, CITY_OPTS);
+  addBox(g, 0.18, 0.18, 27.4, MAT.woodDark, -16.8, 2.65, 0.2, 0, CITY_OPTS);
+  addBox(g, 0.18, 0.18, 27.4, MAT.woodDark, 16.8, 2.65, 0.2, 0, CITY_OPTS);
+
+  // Building sign and small exterior wall sconces remain tied to the entrance.
+  addBox(g, 6.8, 1.15, 0.16, MAT.woodDark, 0, 4.15, 17.28, 0, CITY_OPTS);
+  addBox(g, 6.45, 0.78, 0.08, MAT.brass, 0, 4.15, 17.39, 0, { cast: false });
+  for (const x of [-5.2, 5.2]) {
+    addBox(g, 0.12, 0.8, 0.18, MAT.metalDark, x, 3.55, 17.32, 0, CITY_OPTS);
+    addBox(g, 0.38, 0.42, 0.18, MAT.glowWarm, x, 3.55, 17.44, 0, { cast: false });
+  }
 }
 
 
