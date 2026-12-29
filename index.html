@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#101326">
+  <title>Fayfa Rush: The Glass Dunes</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23101326%27/%3E%3Cpath d=%27M16 4l3 9 9 3-9 3-3 9-3-9-9-3 9-3z%27 fill=%27%23f2bb7b%27/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <canvas id="game" aria-label="Fayfa Rush game"></canvas>
+    <div class="grain" aria-hidden="true"></div>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Fayfa Rush home"><span class="brand-mark">✳</span><span>FAYFA <b>RUSH</b></span></a>
+      <div class="level-tag"><i></i> NEW LEVEL <span>·</span> GLASS DUNES</div>
+      <button id="soundBtn" class="sound-btn" aria-label="Toggle sound"><span id="soundIcon">♫</span><span>SOUND</span></button>
+    </header>
+    <section class="hud" id="hud" aria-live="polite">
+      <div class="hud-left">
+        <div class="metric"><small>DISTANCE</small><strong id="distance">0000 <em>m</em></strong></div>
+        <div class="metric"><small>SHARDS</small><strong><span id="shards">00</span><em> / 12</em></strong></div>
+      </div>
+      <div class="phase-pill" id="phasePill"><span class="phase-orb"></span><div><small>REALM</small><strong id="phaseName">SUN</strong></div><kbd>SPACE</kbd></div>
+      <div class="hud-right"><div class="lives" id="lives" aria-label="3 lives"><span>◆</span><span>◆</span><span>◆</span></div><div class="metric timer"><small>TIME LEFT</small><strong id="timer">60<em>s</em></strong></div></div>
+    </section>
+    <div class="toast" id="toast"></div>
+    <section class="screen intro" id="intro">
+      <div class="intro-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> THE NIGHT RUN BEGINS</div>
+        <h1>THE<br><span>GLASS</span> DUNES</h1>
+        <p class="lead">A moonlit sprint through the shifting sands.<br>Only the quick make it past the Mirage Gate.</p>
+        <div class="mission"><div class="mission-icon">✧</div><div><small>TONIGHT'S CHALLENGE</small><strong>Collect 12 sunshards. Reach the gate.</strong></div></div>
+        <button id="startBtn" class="primary-btn">START RUN <span>↗</span></button>
+        <div class="control-note"><span>← →</span> CHANGE LANE <i>·</i> <span>SPACE</span> SHIFT REALM <i>·</i> <span>↑</span> HOP</div>
+      </div>
+      <div class="art-label"><span>01</span> / 03 <i></i> A FAYFA RUSH SIDE STORY</div>
+    </section>
+    <section class="screen result hidden" id="result">
+      <div class="result-card">
+        <div class="result-eyebrow" id="resultEyebrow">RUN COMPLETE</div>
+        <h2 id="resultTitle">THE GATE<br><span>IS YOURS</span></h2>
+        <p id="resultMessage">The dunes remember your footsteps.</p>
+        <div class="result-stats"><div><small>DISTANCE</small><strong id="finalDistance">0m</strong></div><div><small>SHARDS</small><strong id="finalShards">0 / 12</strong></div><div><small>BEST RUN</small><strong id="bestDistance">0m</strong></div></div>
+        <button id="retryBtn" class="primary-btn">RUN IT BACK <span>↻</span></button>
+      </div>
+    </section>
+    <div class="mobile-controls" id="mobileControls" aria-label="Touch controls">
+      <div class="mobile-group"><button data-action="left" aria-label="Move left">‹</button><button data-action="right" aria-label="Move right">›</button></div>
+      <div class="mobile-group"><button class="shift" data-action="shift">SHIFT</button><button data-action="jump" aria-label="Hop">↑</button></div>
+    </div>
+    <footer class="bottom-hint" id="bottomHint"><span>GLASS DUNES · NIGHT 01</span><span>KEEP YOUR EYES ON THE HORIZON <b>✳</b></span></footer>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
