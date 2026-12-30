@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sunset Circuit — 60 Second Trial</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071421;font-family:Arial,system-ui,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 2px 3px #000}#top{display:flex;justify-content:space-between;padding:18px 22px}.box{background:rgba(8,20,35,.72);border:2px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 13px;backdrop-filter:blur(8px)}.label{font-size:11px;letter-spacing:2px;color:#a7b8c8}.value{font-size:27px;font-weight:900;font-variant-numeric:tabular-nums}.speed{font-size:35px}.speed small{font-size:11px;color:#cddbea}
+#lap{position:absolute;left:22px;bottom:20px}.bar{width:220px;height:8px;background:#1b2a38;border-radius:6px;margin-top:6px;overflow:hidden}#progress{height:100%;width:0;background:linear-gradient(90deg,#ffe44d,#ff7043)}
+#countdown{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:86px;font-weight:1000;text-align:center;color:#fff;text-shadow:0 5px 0 #b52d54,0 9px 20px #000}.countSmall{font-size:16px;letter-spacing:5px;text-shadow:0 2px 5px #000}
+#overlay{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(180deg,rgba(8,18,32,.25),rgba(8,18,32,.75));backdrop-filter:blur(3px)}#panel{width:min(420px,calc(100% - 36px));text-align:center;background:rgba(8,20,35,.92);border:2px solid rgba(255,255,255,.16);border-radius:22px;padding:28px;color:white;box-shadow:0 20px 60px #000}.badge{display:inline-block;padding:6px 12px;border-radius:20px;background:#ffdc45;color:#18222d;font-weight:900;font-size:12px;letter-spacing:2px}h1{font-size:38px;margin:14px 0 4px}.sub{color:#b6c5d2;margin:0 0 18px}.btn{border:0;border-radius:12px;background:#ff5b49;color:white;font-weight:900;font-size:18px;padding:14px 24px;width:100%;cursor:pointer;box-shadow:0 5px 0 #a72d27;pointer-events:auto}.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #a72d27}.controls{display:flex;justify-content:space-between;margin:14px 0 0;color:#9fb0bf;font-size:12px}
+#touch{display:none;position:absolute;inset:auto 0 20px;justify-content:space-between;padding:0 18px;pointer-events:none} .cluster{display:flex;gap:10px}.tc{width:68px;height:68px;border-radius:50%;border:2px solid rgba(255,255,255,.38);background:rgba(9,25,42,.48);color:white;font-size:24px;pointer-events:auto;display:grid;place-items:center;backdrop-filter:blur(5px);user-select:none}.tc:last-child{background:rgba(255,91,73,.6)}
+@media(max-width:900px),(pointer:coarse){#touch{display:flex}#lap{bottom:105px}.controls{display:none}#top{padding:10px}.box{padding:6px 9px}.value{font-size:21px}.speed{font-size:26px}}
+</style></head>
+<body>
+<canvas id="c"></canvas><div id="hud"><div id="top"><div class="box"><div class="label">TIME</div><div class="value" id="time">60.00</div></div><div class="box"><div class="label">LAP</div><div class="value" id="lapText">1 / 1</div></div><div class="box"><div class="label">SPEED</div><div class="value speed" id="speed">0 <small>KM/H</small></div></div></div><div id="lap"><div class="label">COURSE PROGRESS</div><div class="bar"><div id="progress"></div></div></div><div id="countdown"></div></div>
+<div id="overlay"><div id="panel"><div class="badge">60 SECOND TIME TRIAL</div><h1>SUNSET CIRCUIT</h1><p class="sub">Complete the course before the timer expires.</p><button class="btn" id="start">START ENGINE</button><div class="controls"><span>WASD / ARROWS</span><span>SPACE: BOOST</span></div></div></div>
+<div id="touch"><div class="cluster"><div class="tc" data-key="ArrowLeft">◀</div><div class="tc" data-key="ArrowRight">▶</div></div><div class="cluster"><div class="tc" data-key="ArrowUp">▲</div><div class="tc" data-key=" ">BOOST</div></div></div>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+let W,H,dpr=1;function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('.tc').forEach(b=>{const k=b.dataset.key.toLower;b.addEventListener('pointerdown',e=>{e.prevent;keys[k]=true;b.setPointerCapture(e.pointerId)});b.addEventListener('pointerup',()=>keys[k]=false);b.addEventListener('pointercancel',()=>keys[k]=false)});
+// Closed, smooth oval spline
+const pts=[];for(let i=0;i<18;i++){let a=i/18*Math.PI*2;let r=1+0.12*Math.sin(a*3);pts.push({x:Math.cos(a)*430*r,y:Math.sin(a)*250*r})}
+function pointAt(t){t=((t%1)+1)%1;let s=t*pts.length,i=Math.floor(s)%pts.length,n=(i+1)%pts.length,f=s-Math.floor(s);let p1=pts[(i-1+pts.length)%pts.length],p2=pts[i],p3=pts[n],p4=pts[(n+1)%pts.length];return{x:.5*((2*p2.x)+(-p1.x+p3.x)*f+(2*p1.x-5*p2.x+4*p3.x-p4.x)*f*f+(-p1.x+3*p2.x-3*p3.x+p4.x)*f*f*f),y:.5*((2*p2.y)+(-p1.y+p3.y)*f+(2*p1.y-5*p2.y+4*p3.y-p4.y)*f*f+(-p1.y+3*p2.y-3*p3.y+p4.y)*f*f*f)}}
+let car={t:.0,x:0,y:0,angle:0,speed:0,boost:100};let state='menu',time=60,count=0,last=performance.now(),lapStart=0,finishTime=null;
+const trees=[];for(let i=0;i<85;i++){let a=Math.random()*Math.PI*2,r=330+Math.random()*360;trees.push({x:Math.cos(a)*r,y:Math.sin(a)*r*0.72,s:.7+Math.random()*.8})}
+function start(){state='count';count=3.8;time=60;car={t:0,x:0,y:0,angle:0,speed:0,boost:100};lapStart=0;finishTime=null;document.getElementById('overlay').style.display='none';document.getElementById('countdown').style.display='block'}document.getElementById('start').onclick=start;
+function showEnd(win){let box=document.getElementById('panel');box.innerHTML=`<div class="badge">${win?'COURSE COMPLETE':'TIME UP'}</div><h1>${win?finishTime.toFixed(2)+' s':'TRY AGAIN'}</h1><p class="sub">${win?'Fast, clean, and under the limit!':'The clock reached zero.'}</p><button class="btn" id="again">RACE AGAIN</button>`;document.getElementById('overlay').style.display='grid';document.getElementById('again').onclick=start}
+function loop(now){let dt=Math.min((now-last)/1000,.033);last=now;if(state==='count'){count-=dt;let n=Math.ceil(count);document.getElementById('countdown').innerHTML=n>0&&n<4?n+'<div class="countSmall">GET READY</div>':'<div style="font-size:54px">GO!</div>';if(count<=0){state='race';document.getElementById('countdown').style.display='none'}}update(dt);draw();requestAnimationFrame(loop)}
+function update(dt){if(state!== 'race')return;time-=dt;if(time<=0){time=0;state='end';showEnd(false);return}let throttle=keys['arrowup']||keys['w'];let brake=keys['arrowdown']||keys['s'];let left=keys['arrowleft']||keys['a'];let right=keys['arrowright']||keys['d'];let boosting=(keys[' ']||keys['shift'])&&car.boost>0&&throttle;if(throttle)car.speed+= (boosting?680:470)*dt;else car.speed-=180*dt;if(brake)car.speed-=520*dt;car.speed=Math.max(0,Math.min(car.speed,boosting?420:330));if(boosting)car.boost-=28*dt;else car.boost=Math.min(100,car.boost+10*dt);
+// road center and tangent; controls steer tangent angle
+let base=pointAt(car.t),next=pointAt(car.t+.002),targetAngle=Math.atan2(next.y-base.y,next.x-base.x);let diff=((targetAngle-car.angle+Math.PI*3)%(Math.PI*2))-Math.PI;car.angle+=diff*.12*dt*10+(right?1:left?-1:0)*dt*(1.3+car.speed/320)*0.8;
+car.t+=car.speed*dt/1000*.12;lapStart=Math.max(lapStart,car.t);if(car.t>=1){car.t=0;lapStart=0;finishTime=60-time;state='end';showEnd(true)}
+// position near track center with steering lateral offset derived from angle drift
+let road=pointAt(car.t);let roadAng=Math.atan2(pointAt(car.t+.002).y-road.y,pointAt(car.t+.002).x-road.x);car.x=road.x+Math.cos(roadAng+Math.PI/2)*(right?18:left?-18:0);car.y=road.y+Math.sin(roadAng+Math.PI/2)*(right?18:left?-18:0);car.angle=roadAng+(right?0.12:left?-0.12:0);
+document.getElementById('time').textContent=time.toFixed(2);document.getElementById('speed').innerHTML=Math.round(car.speed*.72)+' <small>KM/H</small>';document.getElementById('progress').style.width=Math.min(100,car.t*100)+'%';}
+function worldToScreen(x,y){let cx=W/2,cy=H*.56;return{x:cx+x*scale,y:cy+y*scale}}
+let scale=1;function draw(){ctx.clearRect(0,0,W,H);scale=Math.max(.38,Math.min(W/1200,H/760));let horizon=H*.25;let sky=ctx.createLinearGradient(0,0,0,horizon+100);sky.addColorStop(0,'#49a8d8');sky.addColorStop(.55,'#a7dae2');sky.addColorStop(1,'#ffe0a3');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);ctx.fillStyle='#f47e57';ctx.beginPath();ctx.arc(W*.72,H*.21,45*scale,0,Math.PI*2);ctx.fill();
+// distant mountains
+ctx.fillStyle='#718d83';ctx.beginPath();ctx.moveTo(0,H*.4);for(let i=0;i<=12;i++){let x=i/12*W,y=H*(.28+.08*Math.sin(i*1.7));ctx.lineTo(x,y)}ctx.lineTo(W,H*.6);ctx.lineTo(0,H*.6);ctx.fill();ctx.fillStyle='#8fab62';ctx.fillRect(0,H*.36,W,H*.64);
+// track broad segments
+ctx.save();ctx.translate(W/2,H*.56);ctx.scale(scale,scale);ctx.beginPath();for(let i=0;i<=180;i++){let p=pointAt(i/180);if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}ctx.closePath();ctx.fillStyle='#d9c56f';ctx.fill();ctx.lineWidth=150;ctx.strokeStyle='#c8a83d';ctx.stroke();ctx.lineWidth=132;ctx.strokeStyle='#303a43';ctx.stroke();ctx.lineWidth=126;ctx.strokeStyle='#4d5962';ctx.stroke();
+// colored edge rumble
+ctx.setLineDash([20,18]);ctx.lineWidth=138;ctx.strokeStyle='#f5eee0';ctx.stroke();ctx.setLineDash([20,18]);ctx.lineWidth=126;ctx.strokeStyle='#d94b54';ctx.stroke();ctx.setLineDash([]);
+// lane lines
+ctx.lineWidth=3;ctx.setLineDash([24,28]);ctx.strokeStyle='rgba(255,255,255,.45)';ctx.beginPath();for(let i=0;i<=180;i++){let p=pointAt(i/180);if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)}ctx.closePath();ctx.stroke();ctx.setLineDash([]);
+// trees (sorted loosely for depth)
+for(let tr of trees){ctx.fillStyle='#315b3a';ctx.beginPath();ctx.ellipse(tr.x,tr.y+10*tr.s,25*tr.s,48*tr.s,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#477d43';ctx.beginPath();ctx.arc(tr.x-7*tr.s,tr.y-8*tr.s,20*tr.s,0,Math.PI*2);ctx.fill();ctx.fillStyle='#7b5a38';ctx.fillRect(tr.x-3*tr.s,tr.y+35*tr.s,6*tr.s,18*tr.s)}
+// start line
+let a=pointAt(0),b=pointAt(.002),ang=Math.atan2(b.y-a.y,b.x-a.x);ctx.save();ctx.translate(a.x,a.y);ctx.rotate(ang);for(let x=-50;x<50;x+=10)for(let y=-7;y<8;y+=7){ctx.fillStyle=((x+y)/10)%2?('#eee'):('#222');ctx.fillRect(x,y,10,7)}ctx.restore();
+// kart
+ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.angle);ctx.fillStyle='#15191d';ctx.fillRect(-23,-16,12,32);ctx.fillRect(12,-16,12,32);ctx.fillStyle='#e9edf0';ctx.fillRect(-14,-20,28,40);ctx.fillStyle='#ffcf32';ctx.beginPath();ctx.roundRect(-18,-16,36,32,8);ctx.fill();ctx.fillStyle='#e94f3d';ctx.fillRect(-15,-12,30,24);ctx.fillStyle='#4e92b8';ctx.beginPath();ctx.ellipse(0,-13,11,15,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffeb55';ctx.beginPath();ctx.arc(-8,-21,5,0,Math.PI*2);ctx.arc(8,-21,5,0,Math.PI*2);ctx.fill();ctx.restore();ctx.restore();
+// boost streak
+if(state==='race'&&(keys[' ']||keys['shift'])&&car.boost>0&&car.speed>100){ctx.save();ctx.globalAlpha=.38;ctx.fillStyle='#ffd86a';ctx.beginPath();ctx.moveTo(W*.5-45,H*.62);ctx.lineTo(W*.5,H*.88);ctx.lineTo(W*.5+45,H*.62);ctx.fill();ctx.restore()}
+}
+requestAnimationFrame(loop);
+})();
+</script></body></html>
